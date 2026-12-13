@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Admin - Manajemen Kelulusan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body class="bg-stone-100 min-h-screen text-stone-800">
+  <!-- Top Navbar -->
+  <header class="bg-stone-900 text-white shadow-md border-b-2 border-orange-700">
+    <div class="max-w-6xl mx-auto px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="h-9 w-9 rounded-lg bg-orange-700 flex items-center justify-center font-bold text-lg shadow">S</div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight">Panel Admin Sertifikasi</h1>
+          <p class="text-xs text-stone-400">Manajemen Pelatihan, Penilaian KKM (Min. 75), &amp; Penerbitan Sertifikat</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="toggleModalPelatihan(true)" class="bg-orange-700 hover:bg-orange-600 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition">
+          + Tambah Pelatihan
+        </button>
+        <button onclick="muatPelatihan()" class="bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-medium px-3.5 py-2 rounded-lg border border-stone-700 transition">
+          Refresh Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-6 py-6 space-y-6">
+    <!-- Stat Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+        <p class="text-xs font-medium text-stone-500 uppercase">Total Pelatihan</p>
+        <p id="stat-pelatihan" class="text-2xl font-bold text-stone-900 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+        <p class="text-xs font-medium text-stone-500 uppercase">Peserta di Kelas Ini</p>
+        <p id="stat-peserta" class="text-2xl font-bold text-stone-900 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+        <p class="text-xs font-medium text-stone-500 uppercase">Sudah Lulus</p>
+        <p id="stat-lulus" class="text-2xl font-bold text-emerald-700 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+        <p class="text-xs font-medium text-stone-500 uppercase">Sisa Kuota Kelas</p>
+        <p id="stat-kuota" class="text-2xl font-bold text-orange-700 mt-1">0</p>
+      </div>
+    </section>
+
+    <!-- Main Card -->
+    <section class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-visible">
+      <!-- Toolbar -->
+      <div class="p-5 border-b border-stone-200 flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-stone-50/80 rounded-t-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+          <span class="text-sm font-semibold text-stone-700">Pilih Kelas:</span>
+
+          <!-- Custom Dropdown -->
+          <div class="relative" id="custom-dropdown">
+            <button type="button" onclick="toggleDropdown()" id="dropdown-btn"
+                    class="w-full sm:w-88 flex items-center justify-between gap-3 bg-white border border-stone-300 hover:border-orange-600 rounded-lg px-3.5 py-2 text-sm text-stone-800 font-medium shadow-xs focus:outline-none focus:ring-2 focus:ring-orange-600 transition">
+              <span id="dropdown-label" class="truncate">Memuat kelas...</span>
+              <svg id="dropdown-arrow" class="w-4 h-4 text-stone-500 shrink-0 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            <div id="dropdown-menu" class="hidden absolute left-0 mt-1.5 w-full sm:w-96 bg-white border border-stone-200 rounded-xl shadow-xl z-30 py-1.5 max-h-64 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input type="text" id="cari-peserta" oninput="renderTabel()" placeholder="Cari nama atau email..."
+                 class="border border-stone-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-600" />
+        </div>
+      </div>
+
+      <!-- Simulasi Pendaftaran -->
+      <div class="p-4 bg-orange-50/70 border-b border-orange-100">
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <span class="text-xs font-bold text-orange-800 uppercase tracking-wide shrink-0 mr-2">Simulasi Daftar:</span>
+          <input type="text" id="sim-nama" placeholder="Nama Peserta (mis. Budi Santoso)" class="flex-1 border border-orange-200 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-600" />
+          <input type="email" id="sim-email" placeholder="Email (mis. budi@email.com)" class="flex-1 border border-orange-200 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-600" />
+          <button onclick="simulasiDaftar()" class="bg-orange-700 hover:bg-orange-800 text-white text-sm font-semibold px-4 py-1.5 rounded-lg transition shrink-0">
+            + Daftarkan Peserta
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabel Daftar Peserta -->
+      <div class="overflow-x-auto rounded-b-xl">
+        <table class="min-w-full bg-white">
+          <thead>
+            <tr class="bg-stone-900 text-stone-200 text-left text-xs uppercase tracking-wider">
+              <th class="py-3.5 px-4">Peserta</th>
+              <th class="py-3.5 px-4">Kelas Pelatihan</th>
+              <th class="py-3.5 px-4">Bayar</th>
+              <th class="py-3.5 px-4">Nilai (KKM 75)</th>
+              <th class="py-3.5 px-4">Status &amp; Predikat</th>
+              <th class="py-3.5 px-4 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabel-peserta" class="divide-y divide-stone-200 text-sm">
+            <tr><td class="py-6 px-4 text-center text-stone-500" colspan="6">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Tambah Pelatihan -->
+  <div id="modal-pelatihan" class="hidden fixed inset-0 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-40">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-stone-900">Tambah Pelatihan Baru</h2>
+        <button onclick="toggleModalPelatihan(false)" class="text-stone-400 hover:text-stone-600 text-xl">&times;</button>
+      </div>
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Judul Pelatihan</label>
+          <input type="text" id="new-judul" placeholder="mis. Backend Microservices dengan Go" class="w-full border border-stone-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Deskripsi Singkat</label>
+          <textarea id="new-deskripsi" rows="2" placeholder="Opsional..." class="w-full border border-stone-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-600"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">Kuota Maksimal</label>
+            <input type="number" id="new-kuota" value="25" min="1" class="w-full border border-stone-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">Tanggal Mulai</label>
+            <input type="date" id="new-tanggal" class="w-full border border-stone-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-600" />
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="toggleModalPelatihan(false)" class="px-4 py-2 text-sm text-stone-600 hover:bg-stone-100 rounded-lg">Batal</button>
+        <button onclick="simpanPelatihan()" class="px-4 py-2 text-sm font-semibold bg-orange-700 hover:bg-orange-800 text-white rounded-lg">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2 max-w-sm"></div>
+
+  <script>
+    const API_URL = '/api';
+    let pelatihanData = [];
+    let selectedPelatihanId = null;
+    let pesertaData = [];
+    let pollingTimer = null;
+
+    function showToast(message, type = 'info') {
+      const colors = {
+        success: 'bg-emerald-700 text-white',
+        warning: 'bg-amber-600 text-white',
+        error: 'bg-rose-700 text-white',
+        info: 'bg-stone-900 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all`;
+      el.textContent = message;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }
+
+    function toggleDropdown(forceState = null) {
+      const menu = document.getElementById('dropdown-menu');
+      const arrow = document.getElementById('dropdown-arrow');
+      const willShow = forceState !== null ? forceState : menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !willShow);
+      arrow.classList.toggle('rotate-180', willShow);
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrapper = document.getElementById('custom-dropdown');
+      if (wrapper && !wrapper.contains(e.target)) {
+        toggleDropdown(false);
+      }
+    });
+
+    function renderDropdown() {
+      const label = document.getElementById('dropdown-label');
+      const menu = document.getElementById('dropdown-menu');
+
+      if (!pelatihanData.length) {
+        label.textContent = 'Belum ada pelatihan';
+        menu.innerHTML = '<div class="px-4 py-2 text-sm text-stone-500">Belum ada data</div>';
+        return;
+      }
+
+      const active = pelatihanData.find((p) => String(p.id) === String(selectedPelatihanId)) || pelatihanData[0];
+      selectedPelatihanId = active.id;
+      label.textContent = `${active.judul} (Kuota: ${active.kuota_sisa}/${active.kuota_maksimal})`;
+
+      menu.innerHTML = pelatihanData
+        .map((p) => {
+          const isSelected = String(p.id) === String(selectedPelatihanId);
+          return `
+            <button type="button" onclick="pilihPelatihan(${p.id})"
+                    class="w-full text-left px-4 py-2.5 text-sm flex items-center justify-between gap-2 transition ${isSelected ? 'bg-orange-50 text-orange-800 font-semibold' : 'text-stone-700 hover:bg-stone-50'}">
+              <div>
+                <div>${p.judul}</div>
+                <div class="text-xs text-stone-500">Sisa kuota: ${p.kuota_sisa} dari ${p.kuota_maksimal}</div>
+              </div>
+              ${isSelected ? '<span class="text-orange-700 font-bold">&#10003;</span>' : ''}
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    async function pilihPelatihan(id) {
+      selectedPelatihanId = id;
+      renderDropdown();
+      toggleDropdown(false);
+      await muatPeserta();
+    }
+
+    function toggleModalPelatihan(show) {
+      document.getElementById('modal-pelatihan').classList.toggle('hidden', !show);
+      if (show && !document.getElementById('new-tanggal').value) {
+        document.getElementById('new-tanggal').value = new Date().toISOString().split('T')[0];
+      }
+    }
+
+    async function simpanPelatihan() {
+      const judul = document.getElementById('new-judul').value.trim();
+      const deskripsi = document.getElementById('new-deskripsi').value.trim();
+      const kuota_maksimal = document.getElementById('new-kuota').value;
+      const tanggal_mulai = document.getElementById('new-tanggal').value;
+
+      try {
+        const res = await axios.post(`${API_URL}/admin/pelatihan`, { judul, deskripsi, kuota_maksimal, tanggal_mulai });
+        showToast(res.data.message, 'success');
+        document.getElementById('new-judul').value = '';
+        document.getElementById('new-deskripsi').value = '';
+        toggleModalPelatihan(false);
+        await muatPelatihan(res.data.id);
+      } catch (err) {
+        showToast(err.response?.data?.message || 'Gagal menambah pelatihan.', 'error');
+      }
+    }
+
+    async function muatPelatihan(selectId = null) {
+      const targetId = selectId || selectedPelatihanId;
+      try {
+        const res = await axios.get(`${API_URL}/admin/pelatihan`);
+        pelatihanData = res.data.data;
+        document.getElementById('stat-pelatihan').textContent = pelatihanData.length;
+
+        if (targetId && pelatihanData.some((p) => String(p.id) === String(targetId))) {
+          selectedPelatihanId = targetId;
+        } else if (pelatihanData.length) {
+          selectedPelatihanId = pelatihanData[0].id;
+        } else {
+          selectedPelatihanId = null;
+        }
+
+        renderDropdown();
+        await muatPeserta();
+      } catch (err) {
+        showToast('Gagal memuat daftar pelatihan.', 'error');
+      }
+    }
+
+    async function muatPeserta() {
+      const kelas = pelatihanData.find((p) => String(p.id) === String(selectedPelatihanId));
+      document.getElementById('stat-kuota').textContent = kelas ? kelas.kuota_sisa : 0;
+
+      if (!selectedPelatihanId) {
+        pesertaData = [];
+        renderTabel();
+        return;
+      }
+
+      try {
+        const response = await axios.get(`${API_URL}/admin/pelatihan/${selectedPelatihanId}/peserta`);
+        pesertaData = response.data.data;
+        document.getElementById('stat-peserta').textContent = pesertaData.length;
+        document.getElementById('stat-lulus').textContent = pesertaData.filter((p) => p.status_lulus === 'lulus').length;
+        renderTabel();
+      } catch (error) {
+        showToast('Gagal mengambil data peserta.', 'error');
+      }
+    }
+
+    function renderTabel() {
+      const tbody = document.getElementById('tabel-peserta');
+      const query = document.getElementById('cari-peserta').value.trim().toLowerCase();
+      const filtered = pesertaData.filter(
+        (p) => p.user_name.toLowerCase().includes(query) || p.user_email.toLowerCase().includes(query)
+      );
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-stone-500">Belum ada peserta yang cocok.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((p) => {
+          const isLulus = p.status_lulus === 'lulus';
+          const isTidakLulus = p.status_lulus === 'tidak_lulus';
+          const numericScore = Number(p.nilai_akhir);
+          const inputVal = isLulus || isTidakLulus || numericScore > 0 ? numericScore : '';
+
+          const statusBadge = isLulus
+            ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Lulus${p.predicate ? ` &bull; ${p.predicate}` : ''}</span>`
+            : isTidakLulus
+              ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Tidak Lulus</span>`
+              : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-stone-100 text-stone-700">Proses</span>`;
+
+          const aksiHtml = isLulus
+            ? p.verification_token
+              ? `<div class="flex items-center justify-center gap-2">
+                   <a href="/verify.html?token=${p.verification_token}" target="_blank" class="text-xs bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-3 py-1.5 rounded-lg transition">Verifikasi</a>
+                   <a href="${p.download_url}" target="_blank" class="text-xs bg-stone-900 hover:bg-stone-800 text-white font-semibold px-3 py-1.5 rounded-lg transition">PDF</a>
+                 </div>`
+              : `<span class="inline-flex items-center gap-1.5 text-xs text-orange-800 font-semibold bg-orange-50 px-2.5 py-1 rounded-lg border border-orange-200 animate-pulse">Membuat PDF...</span>`
+            : `<button onclick="prosesKelulusan('${p.pendaftaran_id}', '${p.supabase_user_id}', '${p.judul_pelatihan.replace(/'/g, "\\'")}', '${p.user_name.replace(/'/g, "\\'")}', '${p.user_email}')"
+                 class="bg-orange-700 hover:bg-orange-800 text-white font-semibold py-1.5 px-3.5 rounded-lg text-xs transition shadow-xs">
+                 ${isTidakLulus ? 'Nilai Ulang &amp; Cetak' : 'Simpan Nilai &amp; Cetak'}
+               </button>`;
+
+          return `
+            <tr class="hover:bg-stone-50 transition">
+              <td class="py-3.5 px-4">
+                <div class="font-semibold text-stone-900">${p.user_name}</div>
+                <div class="text-xs text-stone-500">${p.user_email}</div>
+              </td>
+              <td class="py-3.5 px-4 text-stone-700">${p.judul_pelatihan}</td>
+              <td class="py-3.5 px-4">
+                <span class="px-2 py-0.5 rounded text-xs font-semibold ${p.status_bayar === 'lunas' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+                  ${p.status_bayar.toUpperCase()}
+                </span>
+              </td>
+              <td class="py-3.5 px-4">
+                <input type="number" id="nilai-${p.pendaftaran_id}" value="${inputVal}" placeholder="0-100" min="0" max="100"
+                       class="w-20 border border-stone-300 rounded-lg px-2.5 py-1 text-center font-medium focus:outline-none focus:ring-2 focus:ring-orange-600 ${isLulus ? 'bg-stone-100 text-stone-500' : 'bg-white'}"
+                       ${isLulus ? 'disabled' : ''} />
+              </td>
+              <td class="py-3.5 px-4">${statusBadge}</td>
+              <td class="py-3.5 px-4 text-center">${aksiHtml}</td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function mulaiAutoRefresh(pendaftaranId) {
+      if (pollingTimer) clearInterval(pollingTimer);
+      let attempts = 0;
+
+      pollingTimer = setInterval(async () => {
+        attempts += 1;
+        try {
+          const response = await axios.get(`${API_URL}/admin/pelatihan/${selectedPelatihanId}/peserta`);
+          pesertaData = response.data.data;
+          const target = pesertaData.find((p) => p.pendaftaran_id === pendaftaranId);
+
+          if (target && target.verification_token) {
+            clearInterval(pollingTimer);
+            pollingTimer = null;
+            document.getElementById('stat-lulus').textContent = pesertaData.filter((p) => p.status_lulus === 'lulus').length;
+            renderTabel();
+            showToast(`Sertifikat ${target.user_name} sudah siap!`, 'success');
+          } else if (attempts >= 15) {
+            clearInterval(pollingTimer);
+            pollingTimer = null;
+          }
+        } catch (_) {
+          clearInterval(pollingTimer);
+          pollingTimer = null;
+        }
+      }, 1000);
+    }
+
+    async function simulasiDaftar() {
+      const userName = document.getElementById('sim-nama').value.trim();
+      const userEmail = document.getElementById('sim-email').value.trim();
+
+      if (!selectedPelatihanId || !userName || !userEmail) {
+        showToast('Isi nama dan email peserta terlebih dahulu.', 'warning');
+        return;
+      }
+
+      try {
+        const res = await axios.post(`${API_URL}/admin/simulasi-daftar`, {
+          pelatihan_id: Number(selectedPelatihanId),
+          user_name: userName,
+          user_email: userEmail,
+        });
+        showToast(res.data.message, 'success');
+        document.getElementById('sim-nama').value = '';
+        document.getElementById('sim-email').value = '';
+        await muatPelatihan(selectedPelatihanId);
+      } catch (err) {
+        showToast(err.response?.data?.message || 'Gagal mendaftarkan peserta.', 'error');
+      }
+    }
+
+    async function prosesKelulusan(pendaftaranId, userId, judulPelatihan, nama, email) {
+      const rawVal = document.getElementById(`nilai-${pendaftaranId}`).value;
+      const nilai = Number(rawVal);
+
+      if (rawVal === '' || Number.isNaN(nilai) || nilai < 0 || nilai > 100) {
+        showToast('Masukkan nilai akhir yang valid (0 - 100)!', 'warning');
+        return;
+      }
+
+      try {
+        const response = await axios.post(`${API_URL}/admin/kelulusan/proses`, {
+          pendaftaran_id: pendaftaranId,
+          supabase_user_id: userId,
+          mysql_pelatihan_id: Number(selectedPelatihanId),
+          judul_pelatihan: judulPelatihan,
+          nama_peserta: nama,
+          email_peserta: email,
+          nilai_akhir: nilai,
+        });
+
+        if (response.data.passed) {
+          showToast(response.data.message, 'info');
+          await muatPeserta();
+          mulaiAutoRefresh(pendaftaranId);
+        } else {
+          showToast(response.data.message, 'warning');
+          await muatPeserta();
+        }
+      } catch (error) {
+        showToast(error.response?.data?.message || 'Gagal memproses nilai.', 'error');
+      }
+    }
+
+    window.onload = () => muatPelatihan();
+  </script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Verifikasi Sertifikat Resmi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4">
+  <div class="max-w-md w-full bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
+    <div class="bg-gray-900 p-6 text-center text-white">
+      <h2 class="text-xl font-bold tracking-wide">VERIFIKASI DIGITAL</h2>
+      <p class="text-xs text-gray-400 mt-1">Sistem Validasi Sertifikat Kompetensi Resmi</p>
+    </div>
+
+    <div class="p-6 text-center" id="status-container">
+      <p class="text-gray-500 animate-pulse">Sedang memvalidasi tanda tangan digital...</p>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    const urlParams = new URLSearchParams(window.location.search);
+    const token = urlParams.get('token');
+
+    async function jalankanVerifikasi() {
+      const container = document.getElementById('status-container');
+
+      if (!token) {
+        tampilkanGagal(container, 'Token verifikasi tidak valid atau tidak disertakan.');
+        return;
+      }
+
+      try {
+        const response = await axios.get(`${API_URL}/public/verify/${encodeURIComponent(token)}`);
+        const resData = response.data;
+
+        if (resData.success) {
+          const cert = resData.data;
+          const tanggalFormat = new Date(cert.issued_at).toLocaleDateString('id-ID', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+          });
+
+          container.innerHTML = `
+            <div class="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-4">
+              <svg class="h-10 w-10 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <h3 class="text-lg font-bold text-green-600 mb-1">${resData.message}</h3>
+            <p class="text-xs text-gray-400 mb-6">ID Seri: ${cert.certificate_number}</p>
+
+            <div class="bg-gray-50 rounded-xl p-4 text-left space-y-3 border border-gray-100 text-sm mb-6">
+              <div>
+                <span class="block text-xs text-gray-400 font-medium">Nama Pemilik</span>
+                <span class="font-semibold text-gray-800">${cert.recipient_name}</span>
+              </div>
+              <div>
+                <span class="block text-xs text-gray-400 font-medium">Program Pelatihan</span>
+                <span class="font-semibold text-gray-800">${cert.course_title}</span>
+              </div>
+              ${cert.score != null ? `
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <span class="block text-xs text-gray-400 font-medium">Nilai Akhir</span>
+                  <span class="font-semibold text-gray-800">${cert.score} / 100</span>
+                </div>
+                <div>
+                  <span class="block text-xs text-gray-400 font-medium">Predikat</span>
+                  <span class="font-semibold text-orange-700">${cert.predicate || 'Lulus'}</span>
+                </div>
+              </div>` : ''}
+              <div>
+                <span class="block text-xs text-gray-400 font-medium">Tanggal Diterbitkan</span>
+                <span class="font-semibold text-gray-800">${tanggalFormat}</span>
+              </div>
+            </div>
+
+            <a href="${cert.download_url}" target="_blank"
+               class="inline-block w-full bg-gray-900 hover:bg-gray-800 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition shadow-md">
+              Unduh Salinan PDF Resmi
+            </a>
+          `;
+        }
+      } catch (error) {
+        const pesanError = error.response ? error.response.data.message : 'Koneksi server terputus.';
+        tampilkanGagal(container, pesanError);
+      }
+    }
+
+    function tampilkanGagal(element, pesan) {
+      element.innerHTML = `
+        <div class="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-red-100 mb-4">
+          <svg class="h-10 w-10 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </div>
+        <h3 class="text-lg font-bold text-red-600 mb-2">VERIFIKASI GAGAL</h3>
+        <p class="text-sm text-gray-600 px-4">${pesan}</p>
+        <div class="mt-6 text-xs text-gray-400 border-t border-gray-100 pt-4">
+          Catatan: Harap pastikan Anda memindai kode QR dari domain institusi resmi.
+        </div>
+      `;
+    }
+
+    window.onload = jalankanVerifikasi;
+  </script>
+</body>
+</html>
