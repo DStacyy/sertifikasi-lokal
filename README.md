@@ -69,7 +69,7 @@ backend-sertifikasi/
 
 ### 1. Clone & Install Dependency
 ```bash
-git clone <url-repo-kamu>
+git clone https://github.com/DStacyy/sertifikasi-lokal.git
 cd backend-sertifikasi
 npm install
 ```
